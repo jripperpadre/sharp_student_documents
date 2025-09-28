@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Payment Success - SharpDocs{% endblock %}
+
+{% block content %}
+<div class="container py-5 text-center">
+  <h2 class="text-success">✅ Payment successful</h2>
+  <p>You have access to <strong>{{ order.document.title }}</strong>.</p>
+
+  <a href="{% url 'my_purchases' %}" class="btn btn-primary">Go to My Purchases</a>
+</div>
+{% endblock %}

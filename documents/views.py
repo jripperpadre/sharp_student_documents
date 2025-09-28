@@ -1,0 +1,241 @@
+import time
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.http import JsonResponse, HttpResponseForbidden
+from django.db.models import Count, Sum, F, Q, Avg
+from cloudinary.utils import cloudinary_url
+
+from .models import Document, Order
+from .forms import DocumentUploadForm
+from reviews.models import Review
+
+import PyPDF2
+from docx import Document as DocxDocument
+
+# -------------------------
+# Helper: Generate document preview and page count
+# -------------------------
+def generate_preview(uploaded_file, description=""):
+    """
+    Returns both preview text and page count for PDFs, DOCX, TXT.
+    """
+    preview_text = ""
+    pages = None
+
+    if uploaded_file:
+        name = uploaded_file.name.lower()
+        try:
+            if name.endswith(".pdf"):
+                reader = PyPDF2.PdfReader(uploaded_file)
+                text_pages = []
+                for page in reader.pages[:3]:  # first 3 pages
+                    text = page.extract_text()
+                    if text:
+                        text_pages.append(text)
+                preview_text = "\n\n".join(text_pages)[:2000]
+                pages = len(reader.pages)
+
+            elif name.endswith(".txt"):
+                content = uploaded_file.read().decode("utf-8", errors="ignore")
+                paras = [p.strip() for p in content.split("\n\n") if p.strip()]
+                preview_text = "\n\n".join(paras[:10])
+                pages = max(1, len(paras) // 10)
+
+            elif name.endswith(".docx"):
+                docx_file = DocxDocument(uploaded_file)
+                paras = [p.text for p in docx_file.paragraphs if p.text.strip()]
+                preview_text = "\n\n".join(paras[:10])
+                pages = max(1, len(paras) // 10)
+
+        except Exception as e:
+            print(f"Preview extraction error: {e}")
+
+    if not preview_text and description:
+        paragraphs = [p.strip() for p in description.split("\n\n") if p.strip()]
+        preview_text = "\n\n".join(paragraphs[:3]) if paragraphs else description[:500]
+        pages = max(1, len(paragraphs) // 3)
+
+    return preview_text, pages
+
+
+# -------------------------
+# Document Browsing
+# -------------------------
+def document_list(request):
+    documents = Document.objects.annotate(
+        average_rating=Avg("reviews__rating"),
+        reviews_count=Count("reviews"),
+    )
+    return render(request, "documents/document_list.html", {"documents": documents})
+
+
+def document_detail(request, slug):
+    document = get_object_or_404(
+        Document.objects.annotate(
+            average_rating=Avg("reviews__rating"),
+            reviews_count=Count("reviews"),
+        ),
+        slug=slug,
+    )
+    return render(request, "documents/document_detail.html", {"document": document})
+
+
+# -------------------------
+# Seller Functions
+# -------------------------
+@login_required
+def upload_document(request):
+    if not getattr(request.user, "is_seller", False):
+        return HttpResponseForbidden("Only sellers can upload documents.")
+
+    if request.method == "POST":
+        form = DocumentUploadForm(request.POST, request.FILES)
+        if form.is_valid():
+            doc = form.save(commit=False)
+            doc.seller = request.user
+            uploaded_file = request.FILES.get("file")
+            preview_text, pages = generate_preview(uploaded_file, doc.description)
+            doc.preview_text = preview_text
+            doc.pages = pages
+            doc.save()
+            messages.success(request, "✅ Document uploaded successfully with preview.")
+            return redirect("seller_dashboard")
+    else:
+        form = DocumentUploadForm()
+
+    return render(request, "documents/upload_document.html", {"form": form})
+
+
+@login_required
+def edit_document(request, pk):
+    document = get_object_or_404(Document, pk=pk, seller=request.user)
+
+    if request.method == "POST":
+        form = DocumentUploadForm(request.POST, request.FILES, instance=document)
+        if form.is_valid():
+            doc = form.save(commit=False)
+            uploaded_file = request.FILES.get("file")
+            preview_text, pages = generate_preview(uploaded_file, doc.description)
+            doc.preview_text = preview_text
+            doc.pages = pages
+            doc.save()
+            messages.success(request, "✅ Document updated successfully with new preview.")
+            return redirect("seller_dashboard")
+    else:
+        form = DocumentUploadForm(instance=document)
+
+    return render(request, "documents/edit_document.html", {"form": form, "document": document})
+
+
+@login_required
+def delete_document(request, pk):
+    document = get_object_or_404(Document, pk=pk, seller=request.user)
+    if request.method == "POST":
+        document.delete()
+        messages.success(request, "Document deleted successfully.")
+        return redirect("seller_dashboard")
+    return render(request, "documents/delete_document.html", {"document": document})
+
+
+@login_required
+def seller_dashboard(request):
+    if not getattr(request.user, "is_seller", False):
+        return redirect("home")
+
+    documents = Document.objects.filter(seller=request.user).annotate(
+        sales_count=Count("orders", filter=Q(orders__status="paid")),
+        average_rating=Avg("reviews__rating"),
+        reviews_count=Count("reviews"),
+    )
+
+    total_earnings = Order.objects.filter(
+        document__seller=request.user, status="paid"
+    ).aggregate(
+        earnings=Sum(F("document__price"))
+    )["earnings"] or 0
+
+    doc_reviews = {doc.id: Review.objects.filter(document=doc).select_related("reviewer") for doc in documents}
+    all_reviews = Review.objects.filter(document__seller=request.user).select_related("reviewer", "document")
+
+    context = {
+        "documents": documents,
+        "total_earnings": total_earnings,
+        "form": DocumentUploadForm(),
+        "doc_reviews": doc_reviews,
+        "all_reviews": all_reviews,
+    }
+    return render(request, "documents/seller_dashboard.html", context)
+
+
+# -------------------------
+# Purchases & Downloads
+# -------------------------
+@login_required
+def download_document(request, order_id):
+    order = get_object_or_404(Order, id=order_id, buyer=request.user, status="paid")
+    document = order.document
+    url, _ = cloudinary_url(
+        document.file.name,
+        resource_type="raw",
+        sign_url=True,
+        expires_at=int(time.time()) + 60,
+    )
+    return JsonResponse({"download_url": url})
+
+
+@login_required
+def my_purchases(request):
+    orders = Order.objects.filter(buyer=request.user, status="paid").select_related("document")
+
+    purchases = []
+    for order in orders:
+        document = order.document
+        download_url, _ = cloudinary_url(
+            document.file.name,
+            resource_type="raw",
+            sign_url=True,
+            expires_at=int(time.time()) + 300,
+        )
+        purchases.append({
+            "order": order,
+            "document": document,
+            "download_url": download_url,
+        })
+
+    return render(request, "documents/my_purchases.html", {"purchases": purchases})
+
+
+# -------------------------
+# Orders / Checkout
+# -------------------------
+@login_required
+def create_order(request, slug):
+    document = get_object_or_404(Document, slug=slug)
+
+    if document.seller == request.user:
+        messages.error(request, "❌ You cannot purchase your own document.")
+        return redirect("document_detail", slug=slug)
+
+    if request.method == "POST":
+        payment_method = request.POST.get("payment_method", "stripe")
+        currency = request.POST.get("currency", "usd")
+
+        order = Order.objects.create(
+            buyer=request.user,
+            document=document,
+            payment_method=payment_method,
+            currency=currency,
+            status="pending",
+            amount_paid=document.price,
+        )
+
+        if payment_method == "stripe":
+            return redirect("payments:stripe_checkout", order_id=order.id)
+        elif payment_method == "paypal":
+            return redirect("payments:paypal_checkout", order_id=order.id)
+        else:
+            messages.error(request, "Invalid payment method.")
+            return redirect("document_detail", slug=slug)
+
+    return redirect("document_detail", slug=slug)

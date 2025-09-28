@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-5">
+    <h2 class="mb-4">Add Review for "{{ document.title }}"</h2>
+
+    <form method="post" class="card p-4 shadow-sm">
+        {% csrf_token %}
+        
+        <div class="mb-3">
+            <label class="form-label">{{ form.rating.label }}</label>
+            {{ form.rating }}
+            {% if form.rating.errors %}
+                <div class="text-danger small">{{ form.rating.errors }}</div>
+            {% endif %}
+        </div>
+        
+        <div class="mb-3">
+            <label class="form-label">{{ form.comment.label }}</label>
+            {{ form.comment }}
+            {% if form.comment.errors %}
+                <div class="text-danger small">{{ form.comment.errors }}</div>
+            {% endif %}
+        </div>
+        
+        <button type="submit" class="btn btn-primary">Submit Review</button>
+        <a href="{% url 'document_detail' document.slug %}" class="btn btn-secondary ms-2">Cancel</a>
+    </form>
+</div>
+{% endblock %}

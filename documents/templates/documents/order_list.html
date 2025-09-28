@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>My Orders</h2>
+<ul>
+  {% for order in orders %}
+    <li>
+      {{ order.document.title }} - {{ order.status }}
+      {% if order.status == "paid" %}
+        <button 
+          onclick="downloadDoc({{ order.id }})">
+          Download
+        </button>
+      {% endif %}
+    </li>
+  {% empty %}
+    <p>You haven’t purchased anything yet.</p>
+  {% endfor %}
+</ul>
+
+<script>
+function downloadDoc(orderId) {
+  fetch(`/documents/download/${orderId}/`)
+    .then(response => response.json())
+    .then(data => {
+      window.location.href = data.download_url;
+    });
+}
+</script>
+{% endblock %}

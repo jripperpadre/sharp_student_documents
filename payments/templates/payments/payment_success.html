@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-5 text-center">
+    <h2 class="text-success fw-bold">Payment Successful 🎉</h2>
+    <p>Your payment for <strong>{{ order.document.title }}</strong> was completed.</p>
+
+    <p><strong>Amount Paid:</strong> ${{ order.document.price }}</p>
+    <p><strong>Status:</strong> {{ order.status|title }}</p>
+
+    <div class="mt-4">
+        <a href="{% url 'document_detail' order.document.slug %}" class="btn btn-primary">
+            View Document
+        </a>
+        <a href="{% url 'home' %}" class="btn btn-outline-secondary">
+            Back to Home
+        </a>
+    </div>
+</div>
+{% endblock %}

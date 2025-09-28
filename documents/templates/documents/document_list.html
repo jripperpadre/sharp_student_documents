@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Available Documents</h2>
+<ul>
+  {% for doc in documents %}
+    <li>
+      <a href="{% url 'document_detail' doc.slug %}">{{ doc.title }}</a> - ${{ doc.price }}
+    </li>
+  {% empty %}
+    <p>No documents yet.</p>
+  {% endfor %}
+</ul>
+{% endblock %}

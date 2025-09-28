@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Payment Failed - SharpDocs{% endblock %}
+
+{% block content %}
+<div class="container py-5 text-center">
+  <h2 class="text-danger">Payment failed or cancelled</h2>
+  <p>If you were charged, please contact support. Otherwise you can retry the checkout.</p>
+  <a href="{% url 'my_purchases' %}" class="btn btn-secondary">My Purchases</a>
+  <a href="{% url 'document_list' %}" class="btn btn-link">Browse Documents</a>
+</div>
+{% endblock %}

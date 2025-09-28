@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Register - Sharp Student Documents{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <h2>Create an account</h2>
+
+  <form method="post">
+    {% csrf_token %}
+
+    <!-- Show non-field errors (e.g., password mismatch) -->
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger">
+        {{ form.non_field_errors }}
+      </div>
+    {% endif %}
+
+    <!-- Render each field manually for better control -->
+    <div class="mb-3">
+      {{ form.username.label_tag }}
+      {{ form.username }}
+      <div class="text-danger">{{ form.username.errors }}</div>
+    </div>
+
+    <div class="mb-3">
+      {{ form.email.label_tag }}
+      {{ form.email }}
+      <div class="text-danger">{{ form.email.errors }}</div>
+    </div>
+
+    <div class="mb-3">
+      {{ form.password1.label_tag }}
+      {{ form.password1 }}
+      <div class="text-danger">{{ form.password1.errors }}</div>
+    </div>
+
+    <div class="mb-3">
+      {{ form.password2.label_tag }}
+      {{ form.password2 }}
+      <div class="text-danger">{{ form.password2.errors }}</div>
+    </div>
+
+    <div class="mb-3 form-check">
+      {{ form.is_seller }}
+      {{ form.is_seller.label_tag }}
+      <small class="form-text text-muted">
+        Check this box if you want to register as a <strong>Seller</strong>.  
+        Leave it unchecked if you’re a <strong>Buyer</strong>.
+      </small>
+      <div class="text-danger">{{ form.is_seller.errors }}</div>
+    </div>
+
+    <button class="btn btn-primary" type="submit">Register</button>
+  </form>
+</div>
+{% endblock %}

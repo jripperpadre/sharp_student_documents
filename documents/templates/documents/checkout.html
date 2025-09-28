@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Checkout: {{ document.title }}</h2>
+<p>Price: ${{ document.price }}</p>
+
+<form method="post">
+  {% csrf_token %}
+  <label>Select Payment Method:</label><br>
+  <input type="radio" name="payment_method" value="stripe" checked> Credit/Debit Card (Stripe)<br>
+  <input type="radio" name="payment_method" value="paypal"> PayPal<br>
+  <input type="radio" name="payment_method" value="bank"> Direct Bank Transfer<br><br>
+<a href="{% url 'stripe_checkout' document.slug %}" class="btn btn-primary">Pay with Card (Stripe)</a>
+<a href="{% url 'paypal_checkout' document.slug %}" class="btn btn-warning">Pay with PayPal</a>
+<a href="#" class="btn btn-secondary">Direct Bank Transfer</a>
+
+  <button type="submit" class="btn btn-success">Confirm & Pay</button>
+</form>
+{% endblock %}

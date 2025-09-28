@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Checkout - SharpDocs{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <h2>Checkout</h2>
+  <p><strong>Document:</strong> {{ order.document.title }}</p>
+  <p><strong>Price:</strong> ${{ order.document.price }}</p>
+
+  <div class="mb-3">
+    <form action="{% url 'payments:stripe_checkout' order.id %}" method="post">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary">💳 Pay with Stripe</button>
+    </form>
+  </div>
+
+  <div class="mb-3">
+    <form action="{% url 'payments:paypal_checkout' order.id %}" method="post">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-warning">💲 Pay with PayPal</button>
+    </form>
+  </div>
+
+  <a href="{% url 'document_detail' order.document.slug %}" class="btn btn-link">Back to document</a>
+</div>
+{% endblock %}
