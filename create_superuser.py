@@ -1,7 +1,7 @@
 import os
 import django
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "rian_backend.settings")
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "sharp_student_documents.settings")
 django.setup()
 
 from django.contrib.auth import get_user_model
