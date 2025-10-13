@@ -4,25 +4,29 @@ from django.db.models import Count, Avg
 from cloudinary.utils import cloudinary_url
 
 from documents.models import Document, Order
-from documents.views import generate_preview  # import the helper from your document views
+from documents.views import generate_preview  # helper for text preview
 
 
 def home(request):
-    # All documents (with reviews + rating annotations)
+    # Annotate documents with average ratings and review counts
     documents = Document.objects.annotate(
         average_rating=Avg("reviews__rating"),
         reviews_count=Count("reviews"),
     )
 
-    # Top 5 sellers by total number of paid sales
+    # Top 5 sellers by total number of paid sales (include first name + username)
     top_sellers = (
         Order.objects.filter(status="paid")
-        .values("document__seller__username")
+        .values(
+            "document__seller__id",
+            "document__seller__first_name",
+            "document__seller__username",
+        )
         .annotate(sales_count=Count("id"))
         .order_by("-sales_count")[:5]
     )
 
-    # Purchases for logged-in users
+    # Purchases for logged-in user
     purchased_ids = set()
     purchases = []
 
@@ -33,12 +37,19 @@ def home(request):
         )
         for order in orders:
             doc = order.document
-            download_url, _ = cloudinary_url(
-                doc.file.name,
-                resource_type="raw",
-                sign_url=True,
-                expires_at=int(time.time()) + 300,  # link valid 5 minutes
-            )
+
+            # ✅ Use doc.file.public_id or doc.file.url instead of doc.file.name
+            public_id = getattr(doc.file, "public_id", None)
+            if public_id:
+                download_url, _ = cloudinary_url(
+                    public_id,
+                    resource_type="raw",
+                    sign_url=True,
+                    expires_at=int(time.time()) + 300,  # link valid 5 minutes
+                )
+            else:
+                download_url = getattr(doc.file, "url", "")
+
             purchases.append({
                 "order": order,
                 "document": doc,
@@ -46,18 +57,19 @@ def home(request):
             })
             purchased_ids.add(doc.id)
 
-    # Add preview & access flag to each doc
+    # Add preview and access info for each document
     for doc in documents:
-        # Flag if the logged-in user bought it
+        # Flag if the logged-in user purchased it
         doc.can_access_full = doc.id in purchased_ids
 
-        # Auto-generate preview if missing
+        # Generate preview text if missing
         if not doc.preview_text:
-            # Attempt to read the file from storage for preview
-            uploaded_file = getattr(doc.file, 'file', None)
-            doc.preview_text = generate_preview(uploaded_file, doc.description)
-            # Optional: save to DB for future requests
-            doc.save(update_fields=['preview_text'])
+            try:
+                uploaded_file = getattr(doc.file, "file", None)
+                doc.preview_text = generate_preview(uploaded_file, doc.description)
+                doc.save(update_fields=["preview_text"])
+            except Exception:
+                doc.preview_text = doc.description[:300] + "..."
 
     context = {
         "documents": documents,

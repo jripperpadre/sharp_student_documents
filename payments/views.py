@@ -16,7 +16,14 @@ from django.views.decorators.csrf import csrf_exempt
 
 from documents.models import Order
 from payments.models import Payment
+from cloudinary.utils import cloudinary_url
+import time
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from cloudinary.utils import cloudinary_url
+import time
 
+from documents.models import Order
 # ---------------------------
 # Stripe Setup
 # ---------------------------
@@ -274,11 +281,36 @@ def paypal_return(request, order_id):
 # ---------------------------
 # Payment Status Pages
 # ---------------------------
+
+
+
 @login_required
 def payment_success(request, order_id):
     order = get_object_or_404(Order, id=order_id, buyer=request.user)
-    return render(request, "payments/success.html", {"order": order})
+    document = order.document
 
+    if not document.file:
+        messages.error(request, "No file found for this document.")
+        return render(request, "payments/failed.html", {"order": order})
+
+    # ✅ Use actual Cloudinary file URL (don’t rebuild manually)
+    download_url = document.file.url
+
+    # Optional: make it download instead of open
+    if '/upload/' in download_url:
+        download_url = download_url.replace('/upload/', '/upload/fl_attachment/')
+
+    # Ensure order marked as paid
+    if order.status != "paid":
+        order.status = "paid"
+        order.save()
+
+    messages.success(request, "Payment successful! Your download is ready.")
+    return render(
+        request,
+        "payments/success.html",
+        {"order": order, "download_url": download_url},
+    )
 
 @login_required
 def payment_failed(request, order_id):

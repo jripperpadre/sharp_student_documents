@@ -6,12 +6,19 @@ from django.http import JsonResponse, HttpResponseForbidden
 from django.db.models import Count, Sum, F, Q, Avg
 from cloudinary.utils import cloudinary_url
 
-from .models import Document, Order
+from .models import Document, Order, Category
 from .forms import DocumentUploadForm
 from reviews.models import Review
 
 import PyPDF2
 from docx import Document as DocxDocument
+import requests
+from django.http import HttpResponse
+
+from django.http import StreamingHttpResponse
+import os
+
+
 
 # -------------------------
 # Helper: Generate document preview and page count
@@ -58,27 +65,84 @@ def generate_preview(uploaded_file, description=""):
 
     return preview_text, pages
 
-
 # -------------------------
-# Document Browsing
+# Document Browsing with Smart Search
 # -------------------------
 def document_list(request):
+    query = request.GET.get("q", "").strip()
+
     documents = Document.objects.annotate(
         average_rating=Avg("reviews__rating"),
         reviews_count=Count("reviews"),
     )
-    return render(request, "documents/document_list.html", {"documents": documents})
+
+    if query:
+        documents = documents.filter(
+            Q(title__icontains=query) |
+            Q(description__icontains=query) |
+            Q(category__name__icontains=query) |
+            Q(seller__username__icontains=query)
+        )
+
+    categories = Category.objects.all()
+
+    context = {
+        "documents": documents,
+        "categories": categories,
+        "query": query,
+    }
+
+    return render(request, "documents/document_list.html", context)
+# -------------------------
+# Document Detail View
+# -------------------------
 
 
+
+# ---------------------------
+# Document Detail View
+# ---------------------------
+@login_required
 def document_detail(request, slug):
     document = get_object_or_404(
         Document.objects.annotate(
             average_rating=Avg("reviews__rating"),
             reviews_count=Count("reviews"),
         ),
-        slug=slug,
+        slug=slug
     )
-    return render(request, "documents/document_detail.html", {"document": document})
+
+    # Related documents
+    related_documents = Document.objects.filter(
+        Q(category=document.category) | Q(seller=document.seller)
+    ).exclude(id=document.id)[:4]
+
+    # Reviews
+    reviews = Review.objects.filter(document=document).select_related("reviewer")
+
+    # Check if user purchased this document
+    user_orders = request.user.orders.filter(document=document, status="paid")
+    can_download = user_orders.exists()
+
+    # Generate download URL only if purchased
+    download_url = None
+    if can_download:
+        download_url, _ = cloudinary_url(
+            document.file.public_id,
+            resource_type="raw",
+            sign_url=True,
+            expires_at=int(time.time()) + 300,  # 5 minutes
+        )
+
+    context = {
+        "document": document,
+        "related_documents": related_documents,
+        "reviews": reviews,
+        "can_download": can_download,
+        "download_url": download_url,
+    }
+
+    return render(request, "documents/document_detail.html", context)
 
 
 # -------------------------
@@ -86,6 +150,10 @@ def document_detail(request, slug):
 # -------------------------
 @login_required
 def upload_document(request):
+    """
+    Upload a document to Cloudinary and store its metadata in the database.
+    Ensures preview, pages, and Cloudinary public_id are correctly saved.
+    """
     if not getattr(request.user, "is_seller", False):
         return HttpResponseForbidden("Only sellers can upload documents.")
 
@@ -94,21 +162,32 @@ def upload_document(request):
         if form.is_valid():
             doc = form.save(commit=False)
             doc.seller = request.user
+
             uploaded_file = request.FILES.get("file")
-            preview_text, pages = generate_preview(uploaded_file, doc.description)
-            doc.preview_text = preview_text
-            doc.pages = pages
+            if uploaded_file:
+                # Generate preview text and page count
+                preview_text, pages = generate_preview(uploaded_file, doc.description)
+                doc.preview_text = preview_text
+                doc.pages = pages
+
+            # Save document to database
             doc.save()
+
+            # Optional: Ensure file is uploaded and public_id is set
+            if not doc.file.public_id:
+                messages.warning(request, "⚠️ File uploaded, but Cloudinary public_id is missing. Download may fail.")
+
             messages.success(request, "✅ Document uploaded successfully with preview.")
             return redirect("seller_dashboard")
     else:
         form = DocumentUploadForm()
 
     return render(request, "documents/upload_document.html", {"form": form})
-
-
 @login_required
 def edit_document(request, pk):
+    """
+    Edit an existing document. Updates preview, page count, and handles new file uploads.
+    """
     document = get_object_or_404(Document, pk=pk, seller=request.user)
 
     if request.method == "POST":
@@ -116,10 +195,19 @@ def edit_document(request, pk):
         if form.is_valid():
             doc = form.save(commit=False)
             uploaded_file = request.FILES.get("file")
-            preview_text, pages = generate_preview(uploaded_file, doc.description)
-            doc.preview_text = preview_text
-            doc.pages = pages
+
+            if uploaded_file:
+                # Generate preview and page count for new uploaded file
+                preview_text, pages = generate_preview(uploaded_file, doc.description)
+                doc.preview_text = preview_text
+                doc.pages = pages
+
             doc.save()
+
+            # Ensure public_id exists after update
+            if not doc.file.public_id:
+                messages.warning(request, "⚠️ File updated, but Cloudinary public_id is missing. Download may fail.")
+
             messages.success(request, "✅ Document updated successfully with new preview.")
             return redirect("seller_dashboard")
     else:
@@ -130,11 +218,16 @@ def edit_document(request, pk):
 
 @login_required
 def delete_document(request, pk):
+    """
+    Delete a document. Ensures only the seller can delete their own documents.
+    """
     document = get_object_or_404(Document, pk=pk, seller=request.user)
+
     if request.method == "POST":
         document.delete()
-        messages.success(request, "Document deleted successfully.")
+        messages.success(request, "✅ Document deleted successfully.")
         return redirect("seller_dashboard")
+
     return render(request, "documents/delete_document.html", {"document": document})
 
 
@@ -171,37 +264,81 @@ def seller_dashboard(request):
 # -------------------------
 # Purchases & Downloads
 # -------------------------
+
+# -------------------------
+# Purchases & Downloads (fixed)
+# -------------------------
+
+
 @login_required
 def download_document(request, order_id):
-    order = get_object_or_404(Order, id=order_id, buyer=request.user, status="paid")
+    """
+    Stream a purchased document from Cloudinary through Django,
+    allowing redownload at any time. Shows error page if file unavailable.
+    """
+    order = get_object_or_404(Order, id=order_id, buyer=request.user)
     document = order.document
-    url, _ = cloudinary_url(
-        document.file.name,
-        resource_type="raw",
-        sign_url=True,
-        expires_at=int(time.time()) + 60,
-    )
-    return JsonResponse({"download_url": url})
 
+    # Check file existence
+    if not document.file:
+        messages.error(request, "⚠️ File not found for this document.")
+        return render(request, "documents/download_failed.html", {"document": document})
+
+    # Check Cloudinary public_id
+    if not getattr(document.file, "public_id", None):
+        messages.error(request, "⚠️ Cloudinary file ID missing. Cannot download.")
+        return render(request, "documents/download_failed.html", {"document": document})
+
+    # Generate temporary signed URL from Cloudinary
+    try:
+        download_url, _ = cloudinary_url(
+            document.file.public_id,
+            resource_type="raw",
+            sign_url=True,
+            expires_at=int(time.time()) + 300  # 5 minutes
+        )
+    except Exception as e:
+        messages.error(request, f"Failed to generate download URL: {e}")
+        return render(request, "documents/download_failed.html", {"document": document})
+
+    # Stream the file from Cloudinary
+    try:
+        r = requests.get(download_url, stream=True)
+        if r.status_code != 200:
+            messages.error(request, f"Failed to fetch file from Cloudinary (status {r.status_code}).")
+            return render(request, "documents/download_failed.html", {"document": document})
+    except Exception as e:
+        messages.error(request, f"Download failed: {e}")
+        return render(request, "documents/download_failed.html", {"document": document})
+
+    # Use filename with extension so browser saves correctly
+    filename = os.path.basename(document.file.name)
+    response = StreamingHttpResponse(r.iter_content(chunk_size=8192), content_type="application/octet-stream")
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
 
 @login_required
 def my_purchases(request):
+    """
+    Show all purchased documents with links to the Django streaming download.
+    Users can redownload files at any time.
+    """
     orders = Order.objects.filter(buyer=request.user, status="paid").select_related("document")
-
     purchases = []
+
     for order in orders:
         document = order.document
-        download_url, _ = cloudinary_url(
-            document.file.name,
-            resource_type="raw",
-            sign_url=True,
-            expires_at=int(time.time()) + 300,
-        )
+        if not document.file or not document.file.public_id:
+            continue
+
         purchases.append({
             "order": order,
-            "document": document,
-            "download_url": download_url,
+            # link to our streaming download view
+            "download_url": f"/documents/download/{order.id}/"
         })
+
+    if not purchases:
+        messages.info(request, "You haven’t purchased any documents or files are unavailable.")
 
     return render(request, "documents/my_purchases.html", {"purchases": purchases})
 

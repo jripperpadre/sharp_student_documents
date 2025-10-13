@@ -1,0 +1,53 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+
+# ---- Virtual Environment ----
+.venv/
+venv/
+ENV/
+env/
+env.bak/
+
+# ---- Django ----
+*.log
+*.pot
+*.pyc
+db.sqlite3
+db.sqlite3-journal
+
+# ---- Environment Variables ----
+.env
+.env.local
+.env.production
+.env.development
+
+# ---- Build / Static / Media ----
+staticfiles/
+media/
+static/
+node_modules/
+
+# ---- IDE / Editor ----
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ---- Compiled / Cache ----
+__pycache__/
+*.py[cod]
+*$py.class
+
+# ---- Render / Deployment ----
+# (These files are needed, so don't ignore them)
+# Procfile
+# build.sh
+# render.yaml
+# requirements.txt
+
+# ---- Other ----
+*.bak
+*.tmp

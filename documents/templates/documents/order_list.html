@@ -1,28 +1,55 @@
 {% extends "base.html" %}
+{% block title %}My Orders - SharpDocs{% endblock %}
+
 {% block content %}
-<h2>My Orders</h2>
-<ul>
-  {% for order in orders %}
-    <li>
-      {{ order.document.title }} - {{ order.status }}
-      {% if order.status == "paid" %}
-        <button 
-          onclick="downloadDoc({{ order.id }})">
-          Download
-        </button>
-      {% endif %}
-    </li>
-  {% empty %}
-    <p>You haven’t purchased anything yet.</p>
-  {% endfor %}
-</ul>
+<div class="container py-5">
+  <h2 class="fw-bold mb-4">📦 My Orders</h2>
+
+  {% if orders %}
+    <div class="list-group">
+      {% for order in orders %}
+        <div class="list-group-item d-flex justify-content-between align-items-center">
+          <div>
+            <h5 class="mb-1">{{ order.document.title }}</h5>
+            <p class="mb-1 text-muted small">
+              Ordered on {{ order.created_at|date:"M d, Y H:i" }}
+            </p>
+            <span class="badge 
+              {% if order.status == 'paid' %} bg-success 
+              {% elif order.status == 'pending' %} bg-warning text-dark 
+              {% else %} bg-secondary {% endif %}">
+              {{ order.status|title }}
+            </span>
+          </div>
+          {% if order.status == "paid" %}
+            <button class="btn btn-success btn-sm shadow-sm"
+                    onclick="downloadDoc({{ order.id }})">
+              ⬇️ Download
+            </button>
+          {% else %}
+            <span class="text-muted small">Awaiting payment</span>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="alert alert-info text-center" role="alert">
+      You haven’t purchased anything yet.  
+      <a href="{% url 'document_list' %}" class="alert-link">Browse documents</a> to get started.
+    </div>
+  {% endif %}
+</div>
 
 <script>
 function downloadDoc(orderId) {
   fetch(`/documents/download/${orderId}/`)
     .then(response => response.json())
     .then(data => {
-      window.location.href = data.download_url;
+      if (data.download_url) {
+        window.location.href = data.download_url;
+      } else {
+        alert("Download link unavailable. Please contact support.");
+      }
     });
 }
 </script>

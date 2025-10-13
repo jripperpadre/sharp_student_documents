@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% load math_extras %}
+{% load widget_tweaks %}
+{% block title %}Seller Dashboard - SharpDocs{% endblock %}
 
 {% block content %}
 <div class="container py-5">
@@ -15,61 +17,150 @@
         {% endfor %}
     {% endif %}
 
-    <!-- Total Earnings -->
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h5>Total Earnings: <span class="text-success">${{ total_earnings }}</span></h5>
-        <a href="{% url 'upload_document' %}" class="btn btn-primary">➕ Upload New Document</a>
+    <!-- KPI Cards -->
+    <div class="row mb-4">
+        <div class="col-md-4 mb-3">
+            <div class="card shadow-sm h-100 border-success">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">💰 Total Earnings</h6>
+                    <h3 class="text-success fw-bold">${{ total_earnings }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card shadow-sm h-100 border-primary">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">📄 Total Documents</h6>
+                    <h3 class="fw-bold">{{ documents|length }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card shadow-sm h-100 border-info">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">🛒 Total Sales</h6>
+                    <h3 class="fw-bold">{{ total_sales }}</h3>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <!-- Document List Table -->
-    <div class="card">
-        <div class="card-header">My Documents</div>
+    <!-- Sales Performance Progress Bars -->
+    {% if documents and total_sales > 0 %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold">📈 Sales Performance</div>
+        <div class="card-body">
+            {% for doc in documents %}
+            {% with percent=doc.sales_count|div:total_sales|mul:100 %}
+            <div class="mb-3">
+                <div class="d-flex justify-content-between">
+                    <span><strong>{{ doc.title }}</strong></span>
+                    <span class="text-muted small">{{ doc.sales_count }} sales</span>
+                </div>
+                <div class="progress" style="height: 14px;">
+                    <div 
+                        class="progress-bar 
+                               {% if percent >= 70 %}bg-success
+                               {% elif percent >= 30 %}bg-info
+                               {% else %}bg-warning{% endif %}" 
+                        role="progressbar" 
+                        style="width: {{ percent|floatformat:0 }}%"
+                        aria-valuenow="{{ doc.sales_count }}" 
+                        aria-valuemin="0" 
+                        aria-valuemax="{{ total_sales }}"
+                        data-bs-toggle="tooltip"
+                        title="{{ percent|floatformat:0 }}% of all sales">
+                        {% if percent >= 10 %}{{ percent|floatformat:0 }}%{% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endwith %}
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Action Buttons -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <a href="{% url 'sales_history' %}" class="btn btn-outline-primary">
+            📜 View Sales History
+        </a>
+        <a href="{% url 'upload_document' %}" class="btn btn-primary">
+            ➕ Upload New Document
+        </a>
+    </div>
+
+    <!-- Document List -->
+    <div class="card shadow-sm">
+        <div class="card-header bg-light fw-bold">📚 My Documents</div>
         <div class="card-body p-0">
             {% if documents %}
-                <table class="table table-hover mb-0 align-middle">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Title</th>
-                            <th>Preview</th>
-                            <th>Price</th>
-                            <th>Sales</th>
-                            <th>Total Earned</th>
-                            <th>Created</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for doc in documents %}
-                        <tr>
-                            <td><strong>{{ doc.title }}</strong></td>
-                            
-                            <!-- 📄 Short Preview -->
-                            <td style="max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                {% if doc.preview_text %}
-                                    {{ doc.preview_text|truncatechars:120 }}
-                                {% else %}
-                                    {{ doc.description|truncatechars:120 }}
-                                {% endif %}
-                            </td>
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Title</th>
+                                <th>Preview</th>
+                                <th>Price</th>
+                                <th>Sales</th>
+                                <th>Total Earned</th>
+                                <th>Created</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for doc in documents %}
+                            <tr>
+                                <td><strong>{{ doc.title }}</strong></td>
+                                
+                                <!-- 📄 Short Preview -->
+                                <td style="max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                    {% if doc.preview_text %}
+                                        {{ doc.preview_text|truncatechars:80 }}
+                                    {% else %}
+                                        {{ doc.description|truncatechars:80 }}
+                                    {% endif %}
+                                </td>
 
-                            <td>${{ doc.price }}</td>
-                            <td>{{ doc.sales_count }}</td>
-                            <td>${{ doc.sales_count|mul:doc.price }}</td>
-                            <td>{{ doc.created_at|date:"M d, Y" }}</td>
-                            <td class="d-flex gap-2">
-                                <a href="{% url 'edit_document' doc.pk %}" class="btn btn-sm btn-warning">✏️ Edit</a>
-                                <a href="{% url 'delete_document' doc.pk %}" class="btn btn-sm btn-danger">🗑 Delete</a>
-                                <a href="{{ doc.file.url }}" target="_blank" class="btn btn-sm btn-success">🔓 View</a>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                                <td>${{ doc.price }}</td>
+                                <td>{{ doc.sales_count }}</td>
+                                <td>${{ doc.sales_count|mul:doc.price }}</td>
+                                <td>{{ doc.created_at|date:"M d, Y" }}</td>
+                                <td class="text-end">
+                                    <div class="btn-group" role="group">
+                                        <a href="{% url 'edit_document' doc.pk %}" class="btn btn-sm btn-warning" data-bs-toggle="tooltip" title="Edit">
+                                            ✏️
+                                        </a>
+                                        <a href="{% url 'delete_document' doc.pk %}" class="btn btn-sm btn-danger" data-bs-toggle="tooltip" title="Delete">
+                                            🗑
+                                        </a>
+                                        <a href="{{ doc.file.url }}" target="_blank" class="btn btn-sm btn-success" data-bs-toggle="tooltip" title="View Document">
+                                            🔓
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             {% else %}
-                <p class="p-3 text-muted">You haven’t uploaded any documents yet.</p>
+                <div class="p-3 text-center text-muted">
+                    You haven’t uploaded any documents yet.  
+                    <a href="{% url 'upload_document' %}" class="btn btn-sm btn-primary ms-2">Upload Now</a>
+                </div>
             {% endif %}
         </div>
     </div>
 </div>
+
+<!-- Enable Bootstrap tooltips -->
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+    tooltipTriggerList.map(function (el) {
+        return new bootstrap.Tooltip(el)
+    })
+});
+</script>
 {% endblock %}
-s

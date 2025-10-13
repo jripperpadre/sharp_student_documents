@@ -13,7 +13,8 @@ urlpatterns = [
     path("success/<int:order_id>/", views.payment_success, name="success"),
     path("failed/<int:order_id>/", views.payment_failed, name="failed"),
     path("stripe/webhook/", views.stripe_webhook, name="stripe_webhook"),
-    path("paypal/webhook/", views.paypal_webhook, name="paypal_webhook"), 
+    path("paypal/webhook/", views.paypal_webhook, name="paypal_webhook"),
+     
 ]
 
 

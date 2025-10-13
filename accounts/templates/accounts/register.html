@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Register - Sharp Student Documents{% endblock %}
+{% load widget_tweaks %}
+
+{% block title %}Register - SharpDocs{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-  <h2>Create an account</h2>
-
-  <form method="post">
-    {% csrf_token %}
+<div class="container py-5" style="max-width: 600px;">
+  <div class="card shadow-sm p-4">
+    <h2 class="mb-4 text-center">📝 Create Your Account</h2>
 
     <!-- Show non-field errors (e.g., password mismatch) -->
     {% if form.non_field_errors %}
@@ -15,42 +15,51 @@
       </div>
     {% endif %}
 
-    <!-- Render each field manually for better control -->
-    <div class="mb-3">
-      {{ form.username.label_tag }}
-      {{ form.username }}
-      <div class="text-danger">{{ form.username.errors }}</div>
-    </div>
+    <form method="post">
+      {% csrf_token %}
 
-    <div class="mb-3">
-      {{ form.email.label_tag }}
-      {{ form.email }}
-      <div class="text-danger">{{ form.email.errors }}</div>
-    </div>
+      <div class="mb-3">
+        {{ form.username.label_tag }}
+        {{ form.username|add_class:"form-control" }}
+        <div class="text-danger small">{{ form.username.errors }}</div>
+      </div>
 
-    <div class="mb-3">
-      {{ form.password1.label_tag }}
-      {{ form.password1 }}
-      <div class="text-danger">{{ form.password1.errors }}</div>
-    </div>
+      <div class="mb-3">
+        {{ form.email.label_tag }}
+        {{ form.email|add_class:"form-control" }}
+        <div class="text-danger small">{{ form.email.errors }}</div>
+      </div>
 
-    <div class="mb-3">
-      {{ form.password2.label_tag }}
-      {{ form.password2 }}
-      <div class="text-danger">{{ form.password2.errors }}</div>
-    </div>
+      <div class="mb-3">
+        {{ form.password1.label_tag }}
+        {{ form.password1|add_class:"form-control" }}
+        <div class="text-danger small">{{ form.password1.errors }}</div>
+      </div>
 
-    <div class="mb-3 form-check">
-      {{ form.is_seller }}
-      {{ form.is_seller.label_tag }}
-      <small class="form-text text-muted">
-        Check this box if you want to register as a <strong>Seller</strong>.  
-        Leave it unchecked if you’re a <strong>Buyer</strong>.
-      </small>
-      <div class="text-danger">{{ form.is_seller.errors }}</div>
-    </div>
+      <div class="mb-3">
+        {{ form.password2.label_tag }}
+        {{ form.password2|add_class:"form-control" }}
+        <div class="text-danger small">{{ form.password2.errors }}</div>
+      </div>
 
-    <button class="btn btn-primary" type="submit">Register</button>
-  </form>
+      <div class="mb-3 form-check">
+        {{ form.is_seller }}
+        {{ form.is_seller.label_tag }}
+        <small class="form-text text-muted d-block mt-1">
+          ✅ Check this box if you want to register as a <strong>Seller</strong>.  
+          🛒 Leave it unchecked if you’re signing up as a <strong>Buyer</strong>.
+        </small>
+        <div class="text-danger small">{{ form.is_seller.errors }}</div>
+      </div>
+
+      <button class="btn btn-success w-100" type="submit">Register Now</button>
+    </form>
+
+    <div class="text-center mt-3">
+      <p class="mb-0">Already have an account?  
+        <a href="{% url 'login' %}" class="fw-bold">Login</a>
+      </p>
+    </div>
+  </div>
 </div>
 {% endblock %}

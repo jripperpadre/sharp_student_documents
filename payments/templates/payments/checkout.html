@@ -1,26 +1,55 @@
 {% extends "base.html" %}
-{% block title %}Checkout - SharpDocs{% endblock %}
+{% block title %}Secure Checkout - Buy {{ order.document.title }} | SharpDocs{% endblock %}
 
 {% block content %}
 <div class="container py-5">
-  <h2>Checkout</h2>
-  <p><strong>Document:</strong> {{ order.document.title }}</p>
-  <p><strong>Price:</strong> ${{ order.document.price }}</p>
+  <div class="row justify-content-center">
+    <div class="col-lg-6">
+      <div class="card shadow-sm">
+        <div class="card-header bg-light fw-bold text-center">
+          🔒 Secure Checkout
+        </div>
+        <div class="card-body">
 
-  <div class="mb-3">
-    <form action="{% url 'payments:stripe_checkout' order.id %}" method="post">
-      {% csrf_token %}
-      <button type="submit" class="btn btn-primary">💳 Pay with Stripe</button>
-    </form>
+          <!-- Document Info -->
+          <h5 class="mb-3">You're purchasing:</h5>
+          <p><strong>📄 {{ order.document.title }}</strong></p>
+          <p class="text-muted">{{ order.document.description|truncatechars:120 }}</p>
+          <h4 class="text-success fw-bold">Price: ${{ order.document.price }}</h4>
+
+          <hr>
+
+          <!-- Payment Options -->
+          <h6 class="mb-3">Choose your payment method:</h6>
+
+          <form action="{% url 'payments:stripe_checkout' order.id %}" method="post" class="mb-3">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary w-100 py-2">
+              💳 Complete Secure Payment with Stripe
+            </button>
+          </form>
+
+          <form action="{% url 'payments:paypal_checkout' order.id %}" method="post" class="mb-3">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-warning w-100 py-2">
+              💲 Checkout Safely with PayPal
+            </button>
+          </form>
+
+          <a href="{% url 'document_detail' order.document.slug %}" class="btn btn-link w-100">
+            ⬅ Back to document
+          </a>
+
+          <hr>
+
+          <!-- Trust Section -->
+          <div class="text-center small text-muted">
+            ✅ 100% Secure Payments • 🔒 SSL Encrypted • 💵 Money-back Guarantee
+          </div>
+
+        </div>
+      </div>
+    </div>
   </div>
-
-  <div class="mb-3">
-    <form action="{% url 'payments:paypal_checkout' order.id %}" method="post">
-      {% csrf_token %}
-      <button type="submit" class="btn btn-warning">💲 Pay with PayPal</button>
-    </form>
-  </div>
-
-  <a href="{% url 'document_detail' order.document.slug %}" class="btn btn-link">Back to document</a>
 </div>
 {% endblock %}

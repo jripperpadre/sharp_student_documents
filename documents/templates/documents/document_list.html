@@ -1,13 +1,64 @@
 {% extends "base.html" %}
+{% block title %}Documents - SharpDocs{% endblock %}
+
 {% block content %}
-<h2>Available Documents</h2>
-<ul>
-  {% for doc in documents %}
-    <li>
-      <a href="{% url 'document_detail' doc.slug %}">{{ doc.title }}</a> - ${{ doc.price }}
-    </li>
-  {% empty %}
-    <p>No documents yet.</p>
-  {% endfor %}
-</ul>
+<div class="container py-4">
+  <h2 class="mb-4 text-center">📚 Browse Documents</h2>
+
+  <!-- Search Bar -->
+  <form method="get" class="d-flex justify-content-center mb-4">
+    <input
+      type="text"
+      name="q"
+      value="{{ query }}"
+      class="form-control w-50 me-2"
+      placeholder="Search by title, description, category, or seller..."
+    >
+    <button type="submit" class="btn btn-primary">Search</button>
+  </form>
+
+  <!-- Category Buttons -->
+  {% if not query %}
+    <div class="text-center mb-4">
+      <strong>Browse by Category:</strong><br>
+      {% for cat in categories %}
+        <a href="?q={{ cat.name }}" class="btn btn-outline-secondary btn-sm m-1">{{ cat.name }}</a>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <!-- Document Grid -->
+  <div class="row">
+    {% for doc in documents %}
+      <div class="col-md-4 col-sm-6 mb-4">
+        <div class="card h-100 shadow-sm border-0">
+          <div class="card-body d-flex flex-column">
+            <h5 class="card-title">{{ doc.title }}</h5>
+            {% if doc.category %}
+              <span class="badge bg-info text-dark mb-2">{{ doc.category.name }}</span>
+            {% endif %}
+            <p class="card-text text-muted">
+              {{ doc.description|truncatewords:20 }}
+            </p>
+            <p class="small text-muted mb-1">
+              Uploaded by <strong>{{ doc.seller.username }}</strong>
+            </p>
+            <div class="mt-auto">
+              <p class="fw-bold mb-2">${{ doc.price }}</p>
+              <a href="{% url 'document_detail' doc.slug %}" class="btn btn-primary w-100">
+                View Document
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% empty %}
+      <div class="col-12 text-center">
+        <div class="alert alert-info mt-4">
+          No documents found{% if query %} for "{{ query }}"{% endif %}.
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
 {% endblock %}

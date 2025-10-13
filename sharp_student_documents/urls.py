@@ -13,7 +13,5 @@ urlpatterns = [
     path('documents/', include('documents.urls')),
     path("reviews/", include("reviews.urls")), 
 
-
 ]
-
 
