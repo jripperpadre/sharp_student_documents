@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
-# exit on error
-set -o errexit
+# Exit on error
+set -o errexit  
 
+# Install dependencies
 pip install -r requirements.txt
-python manage.py collectstatic --noinput
+
+# Run database migrations
 python manage.py migrate
 
+# Create superuser automatically
+python create_superuser.py
 
-python manage.py shell < sharp_student_documents/create_superuser.py
+# Collect static files (important for Django)
+python manage.py collectstatic --noinput
