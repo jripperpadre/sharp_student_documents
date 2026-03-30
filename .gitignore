@@ -26,7 +26,6 @@ db.sqlite3-journal
 # ---- Build / Static / Media ----
 staticfiles/
 media/
-static/
 node_modules/
 
 # ---- IDE / Editor ----

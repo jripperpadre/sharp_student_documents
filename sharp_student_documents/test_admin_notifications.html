@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Admin Notifications Page</title>
+</head>
+<body>
+    <h1>Test Admin Notifications Page</h1>
+    
+    <div id="test-result"></div>
+    
+    <button onclick="testTemplateLoad()">Test Template Loading</button>
+    
+    <script>
+        function testTemplateLoad() {
+            fetch('/documents/admin/notifications/')
+                .then(response => response.text())
+                .then(html => {
+                    document.getElementById('test-result').innerHTML = 
+                        'Status: ' + (response.includes('Admin Notifications') ? 'SUCCESS' : 'FAILED') + 
+                        '<br>Page loads: ' + (response.includes('Unread count') ? 'YES' : 'NO') +
+                        '<br>Template tags work: ' + (response.includes('badge bg-danger') ? 'YES' : 'NO');
+                })
+                .catch(error => {
+                    document.getElementById('test-result').innerHTML = 'Error: ' + error.message;
+                });
+        }
+    </script>
+</body>
+</html>
